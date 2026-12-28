@@ -1,0 +1,19 @@
+{
+  "name": "null-line",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Learn data wrangling in Python, R and SQL by typing real code",
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "test": "node tools/setup.mjs && python3 tools/test.py"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "6.0.1",
+    "@fontsource/pixelify-sans": "6.0.0",
+    "@fontsource/vt323": "6.0.1",
+    "pyodide": "314.0.8",
+    "sql.js": "1.17.0",
+    "webr": "0.6.1"
+  }
+}
