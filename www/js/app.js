@@ -73,7 +73,7 @@ function level(l) {
   app.innerHTML = `<header class="bar"><button data-back>Back</button><h1>${l.title}</h1><button data-clear>Clear</button></header>
   <div class="scroll" id="page">${yard ? `<div class="task"><h2>${l.head}</h2><p>${l.text}</p></div>` : `<div class="scene" id="scene">${scene(l.foe)}<div class="foe">${l.foe}<div><i id="hp"></i></div></div></div><div class="task"><h2>${LANG[S.lang]} task</h2><p>${l.task}</p></div>`}
   <div class="pad">${langs()}</div><div class="pad" id="peek"></div>${yard && !l.extra ? '<div class="pad"><button class="alt" data-csv>Load a CSV</button><input type="file" id="csv" accept=".csv,text/csv" hidden></div>' : ''}
-  <div class="pad"><div class="edit"><pre id="hl" aria-hidden="true"></pre><textarea id="code" aria-label="${LANG[S.lang]} code" placeholder="${placeholder[S.lang]}" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea></div>
+  <div class="pad"><div class="edit"><textarea id="code" aria-label="${LANG[S.lang]} code" placeholder="${placeholder[S.lang]}" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea><pre id="hl" aria-hidden="true"></pre></div>
   ${yard ? '<div style="height:16px"></div>' : `<div class="help"${S.lang === 'r' ? ' style="grid-template-columns:repeat(2,minmax(0,1fr))"' : ''}><button data-help="tools">Tools</button>${S.lang === 'r' ? '' : '<button data-help="twin">See it in R</button>'}<button data-help="answer">Answer</button></div><div id="help"></div>`}</div></div>
   <div class="foot"><div class="keys">${keyrow[S.lang].map(t => `<button data-key="${esc(t)}">${esc(t.trim())}</button>`).join('')}</div><button class="big" id="run">Run</button></div>`;
   peek(cur.tab);
@@ -108,13 +108,21 @@ function color(code, lang) {
   for (const m of code.matchAll(re)) { out += esc(code.slice(at, m.index)) + `<span class="${m[1] ? 'c' : m[2] ? 's' : m[3] || m[6] ? 'k' : m[4] ? 'd' : 'f'}">${esc(m[0])}</span>`; at = m.index + m[0].length; }
   return out + esc(code.slice(at));
 }
-// Scroll so the line being typed sits above the keyboard
+// Scroll so the line being typed sits above the keyboard. The hidden colored copy has the same text, so it tells us where the cursor is.
 function show() {
   const ta = $('#code'), pg = $('#page'); if (!ta || document.activeElement !== ta) return;
-  const y = $('.edit').getBoundingClientRect().top + 15 + ta.value.slice(0, ta.selectionStart).split('\n').length * 24, box = pg.getBoundingClientRect();
-  if (y > box.bottom - 60 || y < box.top + 40) pg.scrollTop += y - box.top - Math.min(130, box.height / 2);
+  const w = document.createTreeWalker($('#hl'), NodeFilter.SHOW_TEXT); let at = ta.selectionStart, n; while ((n = w.nextNode()) && at > n.length) at -= n.length;
+  let y = $('.edit').getBoundingClientRect().top + 27; if (n) { const r = document.createRange(); r.setStart(n, at); y = r.getBoundingClientRect().bottom || y; }
+  const box = pg.getBoundingClientRect(); if (y <= box.bottom - 20 && y >= box.top + 30) return;
+  const was = pg.scrollTop; pg.scrollTop += y - box.top - Math.min(130, box.height / 2);
+  // iPhones leave the cursor where it was after a scroll, until the selection is set again
+  if (pg.scrollTop !== was && !typingWord) requestAnimationFrame(() => { if (document.activeElement === ta) ta.setSelectionRange(ta.selectionStart, ta.selectionEnd); });
 }
-const light = () => { const v = $('#code').value; $('#hl').innerHTML = color(v, S.lang) + '\n'; };
+let typingWord = false; app.addEventListener('compositionstart', () => typingWord = true); app.addEventListener('compositionend', () => typingWord = false);
+const light = () => {
+  const ta = $('#code'), pg = $('#page'), top = pg.scrollTop; $('#hl').innerHTML = color(ta.value, S.lang) + '\n';
+  ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; pg.scrollTop = top;   // grow with the code
+};
 // A lesson: the idea, a small table, then one step at a time with its real result
 const shown = r => r.error ? `<div class="err">${esc(r.error)}</div>` : r.text != null ? `<pre class="outp">${esc(r.text)}</pre>` : !r.rows.length ? '<p class="meta">No rows come back.</p>'
   : `<div class="wrap ex"><table><thead><tr>${r.cols.map((c, i) => `<th><span${i < r.label ? ' class="lab"' : ''}>${esc(c) || '&nbsp;'}</span></th>`).join('')}</tr></thead><tbody>${r.rows.map(v => `<tr>${v.map((x, i) => i < r.label ? `<td class="lab">${esc(x)}</td>` : cell(x)).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -268,7 +276,8 @@ app.addEventListener('click', e => {
 app.addEventListener('change', e => { if (e.target.id === 'csv' && e.target.files[0]) csv(e.target.files[0]); if (e.target.id === 'bkfile' && e.target.files[0]) restore(e.target.files[0]); });
 let lastStation = 'load';
 // Keep the key row above the iPhone keyboard
-const vv = window.visualViewport, fit = () => { app.style.setProperty('--h', vv.height + 'px'); app.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : ''; show(); };
+const vv = window.visualViewport, fit = () => { app.style.setProperty('--h', vv.height + 'px'); app.style.top = vv.offsetTop + 'px'; show(); };
+document.fonts?.ready.then(() => $('#code') && light()); addEventListener('resize', () => $('#code') && light());
 if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
 
 await read(); map(); setupOffline();
