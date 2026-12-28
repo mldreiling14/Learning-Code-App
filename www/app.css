@@ -7,7 +7,7 @@
 [data-lang=r]{--on:var(--r)}[data-lang=sql]{--on:var(--sql)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
-body{background:var(--bg);color:var(--cream);font:21px/1.2 var(--vt);-webkit-text-size-adjust:100%}
+body{font-variant-ligatures:none;background:var(--bg);color:var(--cream);font:21px/1.2 var(--vt);-webkit-text-size-adjust:100%}
 #app{height:var(--h,100%);max-width:620px;margin:auto;display:flex;flex-direction:column;position:relative;overflow:hidden}
 .boot{margin:auto;font:700 40px var(--px)}
 h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--px);font-weight:700;line-height:1.1}
@@ -20,6 +20,7 @@ button{font:700 19px/1.1 var(--px);color:inherit;background:none;border:0;border
 .langs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .langs button{border:3px solid var(--c);padding:0}.langs [aria-pressed=true]{background:var(--c);color:var(--bg)}
 svg{display:block}
+button,textarea,pre,table,.err,.keys button{font-variant-ligatures:none!important}
 /* map */
 .sky{position:relative;flex:none;background:#2c6e63;padding-top:var(--st)}
 .sky h1{font-size:36px;padding:14px 18px 0}.sky .lv{position:absolute;right:18px;top:calc(var(--st) + 18px);text-align:right;font:22px/1.1 var(--vt)}
@@ -66,12 +67,13 @@ td.n{text-align:right}td.na{color:var(--sql)}
 @supports (-webkit-touch-callout:none){.edit pre{padding-left:15px;padding-right:15px}}
 .k{color:var(--on)}.s{color:#b9e986}.c{color:#8ba394}.d{color:#ffb8d0}.f{color:#a5e3ee}
 .help{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.help button{border:3px solid var(--dim);font-size:17px;padding:4px}.help [aria-expanded=true]{background:var(--cream);color:var(--bg)}
-.card{background:var(--panel);padding:12px 14px;margin-bottom:12px}.card dt{font:14px/1.45 var(--code);color:var(--on);overflow-wrap:anywhere}.card dd{margin:0 0 9px;color:var(--cream)}
-.card pre{margin:0;font:14px/1.5 var(--code);white-space:pre-wrap;overflow-wrap:anywhere}.card p+p,.card pre+button{margin-top:10px}
+.card{background:var(--panel);padding:12px 14px;margin-bottom:12px}.card pre{margin:0;font:14px/1.5 var(--code);white-space:pre-wrap;overflow-wrap:anywhere}.card p+p,.card pre+button{margin-top:10px}
 .foot{flex:none;background:var(--deep);padding:6px 10px calc(8px + var(--sb))}
 .keys{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.keys::-webkit-scrollbar{display:none}
 .keys button{flex:none;background:var(--panel);font:16px var(--code);padding:0 12px;min-width:42px;min-height:42px}
 .typing .foot{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px;padding:6px 8px}.typing .keys{padding:0}.typing .big{min-height:42px;font-size:19px;padding:0;border-width:3px}
+.card h3{font-size:19px;margin:20px 0 6px;color:var(--on)}.card .say{margin-top:20px}.card .ask{background:var(--deep);border:2px solid var(--on);padding:9px 11px;margin:8px 0 6px;font-size:14px}.card .outp,.card .err{margin:0;font-size:14px}.card .alt{margin-top:16px}
+.ex{max-height:none;width:fit-content;max-width:100%}.ex th{position:static;background:#24504a}.ex th span{padding:6px 10px}.lab{font-style:italic;color:var(--dim)!important}
 /* result */
 .sheet{position:absolute;left:0;right:0;bottom:0;top:var(--cut,40%);background:var(--bg);border-top:6px solid var(--cream);display:flex;flex-direction:column;z-index:2;animation:up .25s steps(6)}
 @keyframes up{from{transform:translateY(60%)}}

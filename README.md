@@ -17,7 +17,8 @@ Progress lives only on the phone. Removing the Home Screen icon erases it, so us
 
 ## What is inside
 
-- `www/js/lessons.js`: stations, tasks, tools and sample answers
+- `www/js/lessons.js`: stations, tasks and sample answers
+- `www/js/teach/`: the worked lessons behind the Tools button. After editing one, run `python3 tools/make-lessons.py` to refresh its results
 - `www/js/data.js`: invented clinic tables, made by `tools/make-data.py`
 - `www/js/answers.js`: answer tables, made by `npm run test` (needs Python with Playwright, and Chrome)
 - `www/js/`: the game, pixel art, answer checker, engines and offline storage

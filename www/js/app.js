@@ -2,6 +2,10 @@ import { STATIONS, LEVELS } from './lessons.js';
 import { DATA } from './data.js';
 import { ANSWERS } from './answers.js';
 import { check } from './check.js';
+import { PY } from './teach/py.js';
+import { R } from './teach/r.js';
+import { SQL } from './teach/sql.js';
+import { RESULTS } from './teach/results.js';
 import { makeEngine } from './engines.js';
 import * as off from './offline.js';
 import { banner, rail, scene, sprite } from './art.js';
@@ -9,7 +13,7 @@ import { banner, rail, scene, sprite } from './art.js';
 const app = document.getElementById('app'), $ = s => app.querySelector(s), $$ = s => [...app.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LANG = { py: 'Python', r: 'R', sql: 'SQL' }, KEYS = Object.keys(LANG);
-const YARD = { id: 'yard', title: 'Free play' };
+const YARD = { id: 'yard', title: 'Free play', yard: true, head: 'Your data, your code', text: 'Every table is here, and you can load a CSV of your own. It stays on this device until you close the app.' }, TEACH = { py: PY, r: R, sql: SQL };
 
 /* ---------- saved progress ---------- */
 const store = window.Capacitor?.Plugins?.Preferences;   // iOS storage in the installed app
@@ -55,8 +59,8 @@ const keyrow = {
   sql: ['Tab', 'SELECT ', 'FROM ', 'WHERE ', "'", '(', ')', ',', '=', '_', '*', '>=', 'AS ', 'GROUP BY ', 'ORDER BY ', 'JOIN ', 'ON ', 'WITH ', '--']
 };
 const placeholder = { py: 'Type your Python here.\nEnd with the table you want to show.', r: 'Type your R here.\nEnd with the table you want to show.', sql: 'Type your SQL here.' };
-const tabs = l => l.id === 'yard' ? [...Object.keys(DATA), ...Object.keys(mine)] : l.tables;
-const tableOf = n => mine[n] || DATA[n];
+const tabs = l => l.extra ? Object.keys(l.extra) : l.yard ? [...Object.keys(DATA), ...Object.keys(mine)] : l.tables;
+const tableOf = n => cur?.l.extra?.[n] || mine[n] || DATA[n];
 const cell = (v, k) => v == null ? `<td class="na">${S.lang === 'r' ? 'NA' : S.lang === 'py' ? 'NaN' : 'NULL'}</td>` : v === '' ? '<td class="na">blank</td>' : `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(typeof v === 'number' && !Number.isInteger(v) ? +v.toPrecision(6) : v)}</td>`;
 const grid = (cols, rows, max, tap) => `<div class="wrap" tabindex="0"><table><thead><tr>${cols.map(c => `<th>${tap ? `<button data-ins="${esc(c)}">${esc(c)}</button>` : `<span>${esc(c)}</span>`}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, max).map(r => `<tr>${r.map(v => cell(v)).join('')}</tr>`).join('')}</tbody></table></div>`;
 function peek(n) {
@@ -65,15 +69,15 @@ function peek(n) {
 }
 function level(l) {
   cur = { l, tab: tabs(l)[0], open: null }; paint();
-  const yard = l.id === 'yard', k = l.id + '.' + S.lang;
+  const yard = l.yard, k = l.id + '.' + S.lang;
   app.innerHTML = `<header class="bar"><button data-back>Back</button><h1>${l.title}</h1><button data-clear>Clear</button></header>
-  <div class="scroll" id="page">${yard ? `<div class="task"><h2>Your data, your code</h2><p>Every table is here, and you can load a CSV of your own. It stays on this device until you close the app.</p></div>` : `<div class="scene" id="scene">${scene(l.foe)}<div class="foe">${l.foe}<div><i id="hp"></i></div></div></div><div class="task"><h2>${LANG[S.lang]} task</h2><p>${l.task}</p></div>`}
-  <div class="pad">${langs()}</div><div class="pad" id="peek"></div>${yard ? '<div class="pad"><button class="alt" data-csv>Load a CSV</button><input type="file" id="csv" accept=".csv,text/csv" hidden></div>' : ''}
+  <div class="scroll" id="page">${yard ? `<div class="task"><h2>${l.head}</h2><p>${l.text}</p></div>` : `<div class="scene" id="scene">${scene(l.foe)}<div class="foe">${l.foe}<div><i id="hp"></i></div></div></div><div class="task"><h2>${LANG[S.lang]} task</h2><p>${l.task}</p></div>`}
+  <div class="pad">${langs()}</div><div class="pad" id="peek"></div>${yard && !l.extra ? '<div class="pad"><button class="alt" data-csv>Load a CSV</button><input type="file" id="csv" accept=".csv,text/csv" hidden></div>' : ''}
   <div class="pad"><div class="edit"><pre id="hl" aria-hidden="true"></pre><textarea id="code" aria-label="${LANG[S.lang]} code" placeholder="${placeholder[S.lang]}" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea></div>
   ${yard ? '<div style="height:16px"></div>' : `<div class="help"${S.lang === 'r' ? ' style="grid-template-columns:repeat(2,minmax(0,1fr))"' : ''}><button data-help="tools">Tools</button>${S.lang === 'r' ? '' : '<button data-help="twin">See it in R</button>'}<button data-help="answer">Answer</button></div><div id="help"></div>`}</div></div>
   <div class="foot"><div class="keys">${keyrow[S.lang].map(t => `<button data-key="${esc(t)}">${esc(t.trim())}</button>`).join('')}</div><button class="big" id="run">Run</button></div>`;
   peek(cur.tab);
-  const ta = $('#code'); ta.value = S.code[k] || ''; light();
+  const ta = $('#code'); ta.value = S.code[k] || (l.extra ? starter(l.from.id) : ''); light();
   ta.addEventListener('input', () => { fix(ta); S.code[k] = ta.value; save(); light(); show(); });
   ta.addEventListener('keydown', e => {
     if (e.key === 'Tab') { e.preventDefault(); insert('Tab'); }
@@ -111,11 +115,23 @@ function show() {
   if (y > box.bottom - 60 || y < box.top + 40) pg.scrollTop += y - box.top - Math.min(130, box.height / 2);
 }
 const light = () => { const v = $('#code').value; $('#hl').innerHTML = color(v, S.lang) + '\n'; };
+// A lesson: the idea, a small table, then one step at a time with its real result
+const shown = r => r.error ? `<div class="err">${esc(r.error)}</div>` : r.text != null ? `<pre class="outp">${esc(r.text)}</pre>` : !r.rows.length ? '<p class="meta">No rows come back.</p>'
+  : `<div class="wrap ex"><table><thead><tr>${r.cols.map((c, i) => `<th><span${i < r.label ? ' class="lab"' : ''}>${esc(c) || '&nbsp;'}</span></th>`).join('')}</tr></thead><tbody>${r.rows.map(v => `<tr>${v.map((x, i) => i < r.label ? `<td class="lab">${esc(x)}</td>` : cell(x)).join('')}</tr>`).join('')}</tbody></table></div>`;
+function lesson(id, note) {
+  const T = TEACH[S.lang][id], O = RESULTS[id], code = c => `<pre class="ask">${color(c, S.lang)}</pre>`;
+  return `<p>${esc(T.idea)}</p>${Object.entries(O.tables).map(([n, t]) => `<h3>${S.lang === 'sql' ? 'Table' : 'Example table'}: ${n}</h3>${shown(t)}`).join('')}
+  ${T.steps.map(([say, c], i) => `<p class="say">${esc(say)}</p>${code(c)}${shown(O[S.lang].steps[i])}`).join('')}
+  <h3>Watch out</h3><p>${esc(T.trap[0])}</p>${T.trap[1] ? code(T.trap[1]) + shown(O[S.lang].trap) : ''}
+  <h3>${S.lang === 'r' ? 'For this level' : 'Coming from R'}</h3><p>${esc(note)}</p><button class="alt" data-try>Edit and run this example</button>`;
+}
+// The last step of a lesson, with any names that earlier steps saved
+function starter(id) { const s = TEACH[S.lang][id].steps.map(x => x[1]), last = s.pop(); return [...(S.lang === 'sql' ? [] : s.filter(c => /<-|^[\w, ]+(\["\w+"\])? = /m.test(c)).map(c => c.replace(/\n\w+$/, ''))), last].join('\n'); }
 function help(kind) {
   const L = cur.l[S.lang], box = $('#help'); cur.open = cur.open === kind ? null : kind;
   $$('[data-help]').forEach(b => b.setAttribute('aria-expanded', b.dataset.help === cur.open));
   const code = (c, l) => `<pre>${color(c, l)}</pre>`;
-  box.innerHTML = !cur.open ? '' : `<div class="card">${kind === 'tools' ? `<dl style="margin:0">${L.tools.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl><p>${esc(L.note)}</p>`
+  box.innerHTML = !cur.open ? '' : `<div class="card">${kind === 'tools' ? lesson(cur.l.id, L.note)
     : kind === 'twin' ? code(cur.l.r.sol, 'r') : S.helped[cur.l.id + S.lang] || won(cur.l.id, S.lang) ? code(L.sol, S.lang) : '<p>Seeing the answer first earns 10 points in place of 30. You still have to type it.</p><button class="alt" data-reveal>Show the answer</button>'}</div>`;
   if (cur.open) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
@@ -139,6 +155,7 @@ async function go() {
   ta.blur(); let slow;
   try {
     await wake(lang); if (cur !== me) return;
+    if (l.extra && me.on !== eng) { await eng.load(l.extra); me.on = eng; if (cur !== me) return; }
     busy = true; b.disabled = true; b.textContent = 'Running';
     slow = setTimeout(() => { if (cur === me) { b.disabled = false; b.textContent = 'Stop'; } }, 4000);
     const res = await eng.run(code); if (cur !== me) return;
@@ -154,13 +171,13 @@ function sheet(body, acts) {
   d.innerHTML = `<div class="scroll" tabindex="-1">${body}</div><div class="acts">${acts}</div>`; app.append(d); d.firstChild.focus({ preventScroll: true });
 }
 function result(l, lang, res) {
-  const out = (res.out?.trim() ? `<pre class="outp">${esc(res.out.trim())}</pre>` : ''), tbl = res.table ? `<p class="meta">Your table: ${res.table.rows.length.toLocaleString('en-US')} rows${res.table.rows.length > 100 ? ', first 100 shown' : ''}</p>${grid(res.table.cols, res.table.rows, 100)}` : '';
+  const out = (res.out?.trim() ? `<pre class="outp">${esc(res.out.trim())}</pre>` : ''), tbl = res.table ? `<p class="meta">Your table: ${res.table.rows.length.toLocaleString('en-US')} ${res.table.rows.length === 1 ? 'row' : 'rows'}${res.table.rows.length > 100 ? ', first 100 shown' : ''}</p>${grid(res.table.cols, res.table.rows, 100)}` : '';
   if (res.error) {
     const tip = TIPS.map(([re, f]) => { const m = res.error.msg.match(re); return m && f(m); }).find(Boolean);
     return sheet(`<h2>${l.foe ? l.foe + ' dodged it' : 'That did not run'}</h2>${tip ? `<p class="msg">${esc(tip)}</p>` : ''}<div class="err">${res.error.line ? `Line ${res.error.line}. ` : ''}${esc(res.error.type + ': ' + res.error.msg)}</div>${out}`, back());
   }
   const none = `<p class="msg">${res.noshow ? 'It ran, but there is no table to look at. ' + (lang === 'sql' ? 'End with a SELECT.' : 'Put the name of your table on the last line.') : 'It ran, but the last line is not a table.'}</p>`;
-  if (l.id === 'yard') return sheet(`<h2>Result</h2>${out}${tbl || (out ? '' : none)}`, back());
+  if (l.yard) return sheet(`<h2>Result</h2>${out}${tbl || (out ? '' : none)}`, back());
   if (!res.table) return sheet(`<h2>No hit yet</h2>${none}${out}`, back());
   const c = check(ANSWERS[l.id], res.table, l.ordered), hits = c.steps.filter(s => s.ok).length, sc = $('#scene');
   const steps = `<div class="steps">${c.steps.map(s => `<div class="${s.ok ? 'ok' : ''}">${s.name}<span hidden>${s.ok ? ' right' : ' not right yet'}</span></div>`).join('')}</div>`;
@@ -232,12 +249,13 @@ app.addEventListener('click', e => {
   else if (d.station) station(lastStation = d.station);
   else if (d.level) { const l = LEVELS.find(v => v.id === d.level); lastStation = l.station; busy = false; level(l); }
   else if ('map' in d) map();
-  else if ('back' in d) { busy = false; cur.l.id === 'yard' ? map() : station(lastStation); }
+  else if ('back' in d) { busy = false; cur.l.extra ? (level(cur.l.from), help('tools')) : cur.l.yard ? map() : station(lastStation); }
   else if ('yard' in d) level(YARD);
   else if (d.key) insert(d.key);
   else if (d.ins) insert(S.lang !== 'py' ? (/^[A-Za-z_]\w*$/.test(d.ins) ? d.ins : S.lang === 'r' ? '`' + d.ins + '`' : '"' + d.ins + '"') : (/["']$/.test($('#code').value.slice(0, $('#code').selectionStart)) ? d.ins : `"${d.ins}"`));
   else if (d.tab) peek(d.tab);
   else if (d.help) help(d.help);
+  else if ('try' in d) { const from = cur.l; busy = false; level({ id: 'try-' + from.id, title: 'Try the example', yard: true, from, extra: RESULTS[from.id].tables, head: 'Change it and see', text: 'This is the example from the lesson. Edit anything and run it. Nothing here is scored.' }); }
   else if ('reveal' in d) { S.helped[cur.l.id + S.lang] = 1; save(); cur.open = null; help('answer'); }
   else if ('close' in d) { $('.sheet').remove(); $('#scene')?.classList.remove('hit', 'gone'); $('.edit').scrollIntoView({ block: 'center' }); }
   else if ('clear' in d) { const ta = $('#code'); if (ta.value) { ta.focus({ preventScroll: true }); ta.select(); if (!document.execCommand('delete')) { ta.value = ''; ta.dispatchEvent(new Event('input')); } } }

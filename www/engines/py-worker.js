@@ -40,7 +40,7 @@ def _run(code):
             if last is not None:
                 v = eval(compile(ast.Expression(last.value), "your code", "eval"), env)
                 res["table"] = _table(v)
-                if res["table"] is None and v is not None: print(repr(v))
+                if res["table"] is None and v is not None: print(v if isinstance(v, (np.generic, np.ndarray)) else repr(v))
             elif tree.body: res["noshow"] = True
     except BaseException as e:
         line = getattr(e, "lineno", None) if isinstance(e, SyntaxError) else None
